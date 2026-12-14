@@ -77,6 +77,17 @@ psql postgresql://user:public@34.28.98.243:5432/reviewbench
 
 The system is designed for multi-venue evaluation. Adding a new venue requires only writing a fetcher (to dump raw API data) and a parser (to extract papers and comments into canonical tables). The generators, processor, and scoring pipeline operate on the canonical schema and require no modification.
 
+### OCRS Input
+
+Reviews in the [Open Canonical Review Schema](https://valency-oss.github.io/open-canonical-review-schema/) (OCRS 0.9.3) can be loaded as human reviews for any venue ID starting with `ocrs-`:
+
+```bash
+review-bench fetch --venue ocrs-iclr-2024 --ocrs-path reviews.jsonl.gz --limit 50   # or set OCRS_INPUT_PATH
+review-bench parse --venue ocrs-iclr-2024
+```
+
+`--ocrs-path` takes `.json`/`.jsonl` files (optionally gzipped) or directories and can be repeated. Every record is validated against the bundled schema (`src/lib/schemas/`) and stored unchanged in `raw_venue_data`, grouped by `target.work_id`. The parser (`src/lib/ocrs.py`) maps each work to a `papers` row (title and OCRS target metadata; `decision` stays `unknown` and no abstract, authors, year or PDF is filled in) and each human referee report to `comments`, split from the review's `narrative` (summary and other non-review sections excluded) or, when a review has no narrative, one comment per `findings` item. Meta-reviews, recommendations, author and community comments, aggregates, and AI or hybrid referees are not turned into comments; the paper's metadata counts them. A work with no usable human report is not added to `papers` (so `generate` and `process` skip it), and `parse` prints why each one was skipped. Claim extraction needs a manuscript, so set `pdf_url` or `manuscript_text` on OCRS papers before running `process`.
+
 ## Contributing
 
 Contributions are welcome! Please see [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup instructions, guidelines, and the pull request workflow.

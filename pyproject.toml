@@ -18,7 +18,11 @@ dependencies = [
     "PyMuPDF",
     "json_repair",
     "beautifulsoup4",
+    "jsonschema>=4.18",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest"]
 
 [project.scripts]
 review-bench = "cli:cli"
@@ -30,3 +34,10 @@ py-modules = ["cli"]
 where = ["."]
 include = ["src*"]
 namespaces = false
+
+[tool.setuptools.package-data]
+"src.lib" = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

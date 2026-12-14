@@ -37,11 +37,22 @@ def migrate():
 @cli.command()
 @click.option("--venue", required=True, help="Venue ID (e.g. iclr-2025)")
 @click.option("--limit", default=50, help="Max papers to fetch")
-def fetch(venue: str, limit: int):
+@click.option("--ocrs-path", "ocrs_paths", multiple=True, type=click.Path(exists=True),
+              help="OCRS review file (.json/.jsonl, optionally .gz) or directory; repeatable. "
+                   "Requires an ocrs-<name> venue ID.")
+def fetch(venue: str, limit: int, ocrs_paths: tuple[str, ...]):
     """Fetch raw data from a venue into raw_venue_data."""
     from src.fetchers.registry import get_fetcher
+    from src.lib.ocrs import OCRS_VENUE_PREFIX
+    kwargs = {}
+    if ocrs_paths:
+        if not venue.startswith(OCRS_VENUE_PREFIX):
+            raise click.BadParameter(
+                f"--ocrs-path needs a venue ID starting with '{OCRS_VENUE_PREFIX}'", param_hint="--venue"
+            )
+        kwargs["paths"] = list(ocrs_paths)
     fetcher = get_fetcher(venue)
-    count = asyncio.run(fetcher.fetch(limit=limit))
+    count = asyncio.run(fetcher.fetch(limit=limit, **kwargs))
     click.echo(f"\nFetched {count} papers.")
 
 
