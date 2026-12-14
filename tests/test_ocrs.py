@@ -339,3 +339,38 @@ def test_parser_writes_papers_and_comments(raw_store, monkeypatch):
     assert all(p[9] is None for p in papers)  # year
     expected = sum(len(map_work("ocrs-p", w, r)[1]) for w, r in collect_works([FIXTURES]).works.items())
     assert len(comments) == expected
+
+
+def test_parser_reports_why_works_without_comments_are_skipped(raw_store, monkeypatch, capsys):
+    import src.parsers.ocrs as parser_mod
+
+    iclr = _records(ICLR_FILE)
+    no_text = copy.deepcopy(iclr[0])
+    no_text["narrative"] = [s for s in no_text["narrative"] if s.get("role") == "summary"]
+    no_text.pop("findings")
+    validate_record(no_text)
+    # Only a meta-review, a recommendation and a review whose text is all summary.
+    raw_store[("ocrs-skip", ICLR_WORK)] = {
+        "format": "ocrs", "work_id": ICLR_WORK, "reviews": [iclr[3], iclr[4], no_text],
+    }
+
+    executed: list[str] = []
+
+    class FakeConn:
+        def execute(self, sql, params=None):
+            executed.append(sql)
+            rows = [(s, p) for (v, s), p in raw_store.items() if v == "ocrs-skip"]
+            return type("Cur", (), {"fetchall": lambda self: rows})()
+
+    @contextmanager
+    def fake_conn():
+        yield FakeConn()
+
+    monkeypatch.setattr(parser_mod, "get_conn", fake_conn)
+    assert parser_mod.OCRSParser("ocrs-skip").parse() == 0
+
+    assert not any("INSERT" in sql for sql in executed)
+    out = capsys.readouterr().out
+    assert "review_type:meta_review x1" in out
+    assert "review_type:recommendation x1" in out
+    assert f"reviews without usable text: {no_text['review_id']}" in out

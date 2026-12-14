@@ -11,6 +11,15 @@ from src.db.client import get_conn
 from src.lib.ocrs import map_work, validate_record
 
 
+def _skip_reason(metadata: dict) -> str:
+    """Summarize why a work produced no comments, from map_work's metadata."""
+    parts = [f"{reason} x{n}" for reason, n in sorted(metadata.get("excluded_records", {}).items())]
+    empty = metadata.get("reviews_without_comments", [])
+    if empty:
+        parts.append(f"reviews without usable text: {', '.join(empty)}")
+    return "; ".join(parts) or "no records"
+
+
 class OCRSParser:
     def __init__(self, venue: str):
         self.venue = venue
@@ -44,8 +53,12 @@ class OCRSParser:
                     print(f"  [skip] {source_id}: no OCRS record gives target.title")
                     continue
                 if not comments:
+                    # Not written to papers: generate/process run on every paper in the
+                    # venue, so a paper with no human comments would get AI reviews and
+                    # score as zero human comments. Report why instead.
                     skipped_no_comments += 1
-                    print(f"  [skip] {source_id}: no human referee report with review text")
+                    print(f"  [skip] {source_id}: no human referee report with review text "
+                          f"({_skip_reason(paper['metadata'])})")
                     continue
 
                 conn.execute(
